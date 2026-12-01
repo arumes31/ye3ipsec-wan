@@ -653,7 +653,7 @@ function f_warn_remote_auth(){
 	local vl_conf
 
 	for vl_conf in cert xauth_rsa; do
-		if [[ -f $vg_dir_swanctl/conf.d/$vl_conf.conf ]] && ! grep -q '^[[:space:]]*cacerts[[:space:]]*=' "$vg_dir_swanctl/conf.d/$vl_conf.conf"; then
+		if [[ -f $vg_dir_swanctl/conf.d/$vl_conf.conf ]] && ! grep -q '^[[:space:]]*cacerts[[:space:]]*=[[:space:]]*[^[:space:]]' "$vg_dir_swanctl/conf.d/$vl_conf.conf"; then
 			f_log "WARNING : $vl_conf accepts client certificates issued by any CA in $vg_dir_swanctl/x509ca, add 'cacerts = caCert.pem' below 'auth = pubkey' in the remote section of $vg_dir_scripts/$vl_conf.sh"
 		fi
 	done
