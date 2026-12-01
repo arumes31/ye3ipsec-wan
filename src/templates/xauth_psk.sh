@@ -18,7 +18,7 @@ connections {
 
 		}
 		remote-xauth {
-			auth = $Y_XAUTH_PSK_REMOTE_AUTH
+			auth = ${Y_XAUTH_PSK_REMOTE_AUTH:-xauth}
 			# uncomment this following line if you want to attach a specific xauth id to this connection
 			# xauth_id = $Y_XAUTH_PSK_USERNAME
 		}

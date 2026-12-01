@@ -646,6 +646,25 @@ function f_s2s_psk_users(){
 	echo "}" >> $vg_dir_swanctl/conf.d/s2s_psk_secrets.conf
 }
 
+# warn about connections generated from templates of an older version (kept on the persistent volume) that accept
+# client certificates from every CA in x509ca (including the public ISRG roots) or any authentication method
+function f_warn_remote_auth(){
+
+	local vl_conf
+
+	for vl_conf in cert xauth_rsa; do
+		if [[ -f $vg_dir_swanctl/conf.d/$vl_conf.conf ]] && ! grep -q '^[[:space:]]*cacerts[[:space:]]*=[[:space:]]*[^[:space:]]' "$vg_dir_swanctl/conf.d/$vl_conf.conf"; then
+			f_log "WARNING : $vl_conf accepts client certificates issued by any CA in $vg_dir_swanctl/x509ca, add 'cacerts = caCert.pem' below 'auth = pubkey' in the remote section of $vg_dir_scripts/$vl_conf.sh"
+		fi
+	done
+
+	for vl_conf in eap xauth_psk xauth_rsa; do
+		if [[ -f $vg_dir_swanctl/conf.d/$vl_conf.conf ]] && grep -q '^[[:space:]]*auth[[:space:]]*=[[:space:]]*$' "$vg_dir_swanctl/conf.d/$vl_conf.conf"; then
+			f_log "WARNING : $vl_conf has an empty remote auth, which accepts any authentication method, set Y_${vl_conf^^}_REMOTE_AUTH"
+		fi
+	done
+}
+
 function f_certificate_cn() {
     openssl x509 -in "$1" -noout -subject -nameopt RFC2253 | sed -n 's/.*CN=\([^,]*\).*/\1/p'
 }
@@ -1028,6 +1047,8 @@ if [[ $Y_IGNORE_CONFIG == "no" ]]; then
 	else
 		mv -f $vg_dir_swanctl/conf.d/client.conf $vg_dir_swanctl/conf.d/client-"$vg_date".dis 2>/dev/null
 	fi
+
+	f_warn_remote_auth
 
 	if [[ $Y_SHOW_CRED != "yes" ]]; then
 		f_log "credentials are not shown in logs (Y_SHOW_CRED=no), read them inside the container :"

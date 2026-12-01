@@ -8,7 +8,7 @@ connections {
 		}
 		
 		remote {
-			auth = $Y_EAP_REMOTE_AUTH
+			auth = ${Y_EAP_REMOTE_AUTH:-eap-mschapv2}
 			# uncomment this following lines if you want to attach a specific eap id to this connection
 			# eap_id = $Y_EAP_REMOTE_EAP_ID
 		}
