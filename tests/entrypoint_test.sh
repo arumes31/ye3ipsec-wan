@@ -76,6 +76,9 @@ f_stop
 f_check "eap user bob generated" 'f_vol "grep -q \"id = bob \" /etc/swanctl/conf.d/eap_users.conf"'
 f_check "3 random eap users" '[[ $(f_vol "grep -c \"^  eap-eaprandom\" /etc/swanctl/conf.d/eap_users_random.conf") == 3 ]]'
 f_check "psk user a2 generated" 'f_vol "grep -q \"id-0 = a2 \" /etc/swanctl/conf.d/psk_users.conf"'
+f_check "client certificates restricted to the container CA" 'f_vol "grep -q \"cacerts = caCert.pem\" /etc/swanctl/conf.d/cert.conf"'
+f_check "eap connection only accepts eap" 'f_vol "grep -q \"auth = eap-mschapv2\" /etc/swanctl/conf.d/eap.conf"'
+f_check "no remote auth warning with current templates" '! docker logs "$vg_name" 2>&1 | grep -q "accepts client certificates issued by any CA\|empty remote auth"'
 
 vg_carol=$(f_serial carol)
 vg_dave=$(f_serial dave)
@@ -116,6 +119,14 @@ f_check "emptied psk list removes the users" '! f_vol "test -e /etc/swanctl/conf
 f_check "emptied certificate list revokes carol" 'f_revoked "$vg_carol"'
 f_check "emptied random certificate count revokes the last one" 'f_revoked "$vg_random_cert_kept"'
 f_check "dave stays revoked" 'f_revoked "$vg_dave"'
+
+echo "# templates of an older version on the volume"
+f_vol "sed -i '/cacerts = caCert.pem/d; s/auth = \${Y_EAP_REMOTE_AUTH:-eap-mschapv2}/auth = \$Y_EAP_REMOTE_AUTH/' /etc/swanctl/ye3ipsec-wan/cert.sh /etc/swanctl/ye3ipsec-wan/eap.sh"
+f_start || exit 1
+vg_output=$(docker logs "$vg_name" 2>&1)
+f_stop
+f_check "warns about client certificates from any CA" '[[ $vg_output == *"cert accepts client certificates issued by any CA"* ]]'
+f_check "warns about an empty eap remote auth" '[[ $vg_output == *"eap has an empty remote auth"* ]]'
 
 echo "# scripts on the volume not owned by root"
 f_vol "chown 1000 /etc/swanctl/ye3ipsec-wan/firewall.sh"

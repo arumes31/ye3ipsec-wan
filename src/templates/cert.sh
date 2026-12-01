@@ -9,6 +9,8 @@ connections {
 		
 		remote {
 			auth = pubkey
+			# only accept client certificates issued by the container CA, not by any other CA in x509ca (ISRG roots, ...)
+			cacerts = caCert.pem
 			# uncomment these 2 following lines if you want to attach a specific certificate to this connection
 			# certs = clientCert.pem
 			# id = "$Y_CERT_REMOTE_ID"
