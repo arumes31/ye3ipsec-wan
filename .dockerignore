@@ -10,6 +10,7 @@ tests
 *.key
 *.pem
 *.p12
+swanctl/
 README.md
 LICENSE
 patch.diff

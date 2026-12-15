@@ -12,7 +12,9 @@ Credentials are not written to the container logs unless `Y_SHOW_CRED=yes` is
 set explicitly (not recommended, logs are often shipped to other systems).
 Generated credentials are stored, readable by root only, under
 `/etc/swanctl/ye3ipsec-wan/credential`, `/etc/swanctl/conf.d`,
-`/etc/swanctl/private` and `/etc/swanctl/pkcs12`.
+`/etc/swanctl/private` and `/etc/swanctl/pkcs12`. With `Y_IGNORE_CONFIG=yes` the
+entrypoint does not tighten permissions of an existing volume, so restrict
+existing secret files and directories yourself (`chmod -R go-rwx`).
 
 Anyone with access to the container runtime socket or the persistent swanctl
 volume can read these secrets and must be treated as a privileged administrator.
