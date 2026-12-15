@@ -1,0 +1,16 @@
+.git
+.github
+.cache
+.act
+.vscode
+docs
+misc
+tests
+.env
+*.key
+*.pem
+*.p12
+swanctl/
+README.md
+LICENSE
+patch.diff

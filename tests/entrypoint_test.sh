@@ -39,7 +39,7 @@ function f_start(){
 		-e Y_SERVER_CERT_CN=vpn.test -e Y_URL_IP_CHECK=https://127.0.0.1:1 -e Y_URL_IP_CHECK_TIMEOUT=1 \
 		"$@" "$vg_image" > /dev/null
 	for _ in $(seq 1 90); do
-		if docker logs "$vg_name" 2>&1 | grep -q ':: ready ::'; then
+		if grep -q ':: ready ::' <<<"$(docker logs "$vg_name" 2>&1)"; then
 			return 0
 		fi
 		if [[ $(docker inspect -f '{{.State.Running}}' "$vg_name") != "true" ]]; then
