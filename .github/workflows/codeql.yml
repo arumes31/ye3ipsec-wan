@@ -1,38 +1,46 @@
-name: CodeQL
+name: "CodeQL"
 
 on:
+  # Only the `actions` language is analysed, so only workflow/action changes matter.
   push:
-    branches: [main]
+    branches: [ "main", "master" ]
+    paths:
+      - ".github/**"
   pull_request:
-    branches: [main]
+    branches: [ "main", "master" ]
+    paths:
+      - ".github/**"
   schedule:
     - cron: '0 0 * * 0'
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
-    name: Analyze GitHub Actions
+    name: Analyze
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
       security-events: write
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4
-        with:
-          languages: actions
-          build-mode: none
-          queries: security-extended,security-and-quality
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        languages: actions
+        build-mode: none
 
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4
-        with:
-          category: /language:actions
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

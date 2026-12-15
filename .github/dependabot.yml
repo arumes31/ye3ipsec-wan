@@ -5,12 +5,10 @@ updates:
     schedule:
       interval: "weekly"
     groups:
-      github-actions:
-        patterns: ["*"]
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "weekly"
-    groups:
-      docker:
-        patterns: ["*"]

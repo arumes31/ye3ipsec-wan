@@ -8,22 +8,20 @@ configuration in a public issue.
 
 ## Credential handling
 
-Runtime logs redact credentials. Generated primary credentials are stored under
-`/etc/swanctl/ye3ipsec-wan/credential` with directory mode `0700` and file mode
-`0600`. Multi-user secrets and private keys are likewise restricted under
-`/etc/swanctl/conf.d` and `/etc/swanctl/private`.
+Credentials are not written to the container logs unless `Y_SHOW_CRED=yes` is
+set explicitly (not recommended, logs are often shipped to other systems).
+Generated credentials are stored, readable by root only, under
+`/etc/swanctl/ye3ipsec-wan/credential`, `/etc/swanctl/conf.d`,
+`/etc/swanctl/private` and `/etc/swanctl/pkcs12`.
 
 Anyone with access to the container runtime socket or the persistent swanctl
 volume can read these secrets and must be treated as a privileged administrator.
 Retrieve only the required file through an interactive exec session and never
 copy credential output into CI or centralized logs.
 
-Images predating version 1.1.8 could print credentials when `Y_SHOW_CRED=yes`
-(the former default). Review retained runtime logs and rotate every value that
-may have been captured before upgrading.
+Older images printed credentials by default (`Y_SHOW_CRED=yes`). Review retained
+runtime logs and rotate every value that may have been captured.
 
-## Deployment protection
+## Supply chain
 
-The publish workflow targets the `ghcr-production` GitHub environment. Configure
-that environment to allow only the default branch and require a reviewer before
-manual deployments. Published images include SBOM and provenance attestations.
+Published images include SBOM and provenance attestations.

@@ -11,12 +11,14 @@ connections {
 		}
 		remote-rsa {
 			auth = pubkey
+			# only accept client certificates issued by the container CA, not by any other CA in x509ca (ISRG roots, ...)
+			cacerts = caCert.pem
 			# uncomment these 2 following lines if you want to attach a specific certificate to this connection
 			# certs = clientCert.pem
 			# id = "$Y_CERT_REMOTE_ID"
 		}
 		remote-xauth {
-			auth = $Y_XAUTH_RSA_REMOTE_AUTH
+			auth = ${Y_XAUTH_RSA_REMOTE_AUTH:-xauth}
 		}
 		children {
 			child-xauth_rsa : template-child {

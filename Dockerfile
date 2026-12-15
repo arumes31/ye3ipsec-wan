@@ -1,12 +1,11 @@
-# syntax=docker/dockerfile:1@sha256:ecfaec9ed6d810b56388c508f4121597bfbba70d41a6dfeee4d8cad5f295fc32
-
 # Stage 1: Build strongSwan
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS builder
-SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS builder
 
 # Build arguments for strongSwan version and patches
-ARG Y_STRONGSWAN_VERSION=6.0.7
-ARG Y_STRONGSWAN_SHA256=e518e34e159514f4c6ba80d1f926cb151e0dd4e3a1d94213171234b8b9ae6f55
+ARG Y_STRONGSWAN_VERSION=6.1.0
+# SHA-256 of strongswan-${Y_STRONGSWAN_VERSION}.tar.bz2, update together with the version
+# (verified against the .sig made with the strongSwan release key DF42C170B34DBA77)
+ARG Y_STRONGSWAN_SHA256=fe6c97481298767213cfc2e9a1da29fdd8018d481ff4cb9cf0283099654f20d4
 ARG Y_PATCH=yes
 
 # Install build dependencies
@@ -29,11 +28,10 @@ RUN apk add --no-cache \
 
 # Prepare source
 WORKDIR /usr/local/src
-RUN wget --progress=dot:giga -O strongswan.tar.bz2 \
-        "https://download.strongswan.org/strongswan-${Y_STRONGSWAN_VERSION}.tar.bz2" && \
-    echo "${Y_STRONGSWAN_SHA256}  strongswan.tar.bz2" | sha256sum -c - && \
-    tar xjf strongswan.tar.bz2 && \
-    rm strongswan.tar.bz2
+RUN wget --progress=dot:giga https://download.strongswan.org/strongswan-"${Y_STRONGSWAN_VERSION}".tar.bz2 && \
+    echo "${Y_STRONGSWAN_SHA256}  strongswan-${Y_STRONGSWAN_VERSION}.tar.bz2" > strongswan.sha256 && \
+    sha256sum -c strongswan.sha256 && \
+    tar xjvf strongswan-"${Y_STRONGSWAN_VERSION}".tar.bz2
 
 # Apply patches if needed
 COPY patches/ /ye3ipsec_patch/
@@ -90,10 +88,10 @@ RUN if [ "$Y_PATCH" = "yes" ]; then \
     fi
 
 # Stage 2: Final Production Image
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 LABEL org.opencontainers.image.title="ye3ipsec-wan"
-LABEL org.opencontainers.image.version="1.1.8"
+LABEL org.opencontainers.image.version="1.1.7"
 LABEL org.opencontainers.image.description="IPSec client and server based on Strongswan and Alpine. Multi-stage build."
 LABEL org.opencontainers.image.authors="arumes31"
 
@@ -141,9 +139,12 @@ ENV Y_LANGUAGE=en_US \
     Y_FIREWALL_INTERNET=yes \
     Y_FIREWALL_COMMENT_PREFIX=ye3ipsec-wan \
     Y_CERT_ENABLE=yes \
+    Y_CERT_DAYS=365 \
     Y_EAP_ENABLE=yes \
-    Y_PSK_ENABLE=yes \
+    Y_PSK_ENABLE=yes     Y_XAUTH_PSK_AGGRESSIVE=no     Y_XAUTH_RSA_AGGRESSIVE=no \
     Y_REVOCATION_LOAD=yes \
+    Y_REVOCATION_ENABLE_CRL=yes \
+    Y_REVOCATION_ENABLE_OCSP=yes \
     Y_FARP_LOAD=yes \
     Y_FORECAST_LOAD=yes \
     Y_BYPASSLAN_LOAD=no \
@@ -153,7 +154,8 @@ ENV Y_LANGUAGE=en_US \
 
 # Install runtime packages and copy strongSwan from builder
 # hadolint ignore=DL3018
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
     bash \
     tini \
     tzdata \
@@ -163,6 +165,7 @@ RUN apk add --no-cache \
     ip6tables \
     iptables \
     nftables \
+    kmod \
     curl \
     openresolv \
     ca-certificates
@@ -171,7 +174,6 @@ COPY --from=builder /tmp/strongswan /
 
 # Add project files
 COPY src/entrypoint.sh /
-COPY src/credential-utils.sh /usr/local/lib/ye3ipsec/credential-utils.sh
 COPY src/i18n/ /i18n/
 COPY src/templates/ /etc/swanctl/ye3ipsec-wan/
 

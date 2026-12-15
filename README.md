@@ -3,9 +3,9 @@
 ![Build Status](https://github.com/arumes31/ye3ipsec-wan/actions/workflows/docker-image.yml/badge.svg)
 ![Security Scan](https://github.com/arumes31/ye3ipsec-wan/actions/workflows/security.yml/badge.svg)
 ![License](https://img.shields.io/github/license/arumes31/ye3ipsec-wan)
-![Docker Pulls](https://img.shields.io/docker/pulls/arumes31/ye3ipsec-wan)
+![Container](https://img.shields.io/badge/ghcr.io-arumes31%2Fye3ipsec--wan-2496ED?logo=docker&logoColor=white)
 
-**Modernized IPSec Site-to-Site & Remote Access gateway based on strongSwan 6.0.6 and Alpine.**
+**Modernized IPSec Site-to-Site & Remote Access gateway based on strongSwan 6.1.0 and Alpine 3.24.**
 
 Support for multiple tunnels, nftables, and automatic WAN routing. Optimized for performance and security with high-security cipher suites by default.
 
@@ -17,13 +17,18 @@ Support for multiple tunnels, nftables, and automatic WAN routing. Optimized for
 
 # Simple usage
 
+Load the needed kernel modules on the host first, so the container does not need `SYS_MODULE`, `SYS_ADMIN` or a `/lib/modules` mount (see [Prerequisite](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/prerequisite.md#load-kernel-modules-on-the-host)) :
+```bash
+sudo modprobe -a af_key xfrm_user esp4 esp6 ah4 ah6 xfrm4_tunnel xfrm6_tunnel ip_tables ip6_tables iptable_nat iptable_mangle nf_tables
+```
+
 Create a remote access connection with EAP (mschapv2) authentication :
 
 ```bash
 # Podman rootless command
 podman run -dt \
   --runtime=/usr/bin/crun --network=pasta \
-  --cap-drop=ALL --cap-add=NET_ADMIN --cap-add=NET_RAW \
+  --cap-add=NET_ADMIN,NET_RAW \
   --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv6.conf.all.forwarding=1 \
   -p 500:500/udp -p 4500:4500/udp -e Y_FIREWALL_ENABLE=yes \
   -e Y_EAP_USERS="tux1:StrongPassword1 tux2:StrongPassword2" \
@@ -32,7 +37,7 @@ podman run -dt \
 ```bash
 # Docker command
 docker run -dt \
-  --cap-drop=ALL --cap-add=NET_ADMIN --cap-add=NET_RAW \
+  --cap-add=NET_ADMIN --cap-add=NET_RAW \
   --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv6.conf.all.forwarding=1 \
   -p 500:500/udp -p 4500:4500/udp -e Y_FIREWALL_ENABLE=yes \
   -e Y_EAP_USERS="tux1:StrongPassword1 tux2:StrongPassword2" \
@@ -43,13 +48,11 @@ docker run -dt \
 # to auto-generate 30 random RSA certificate users, add : -e Y_CERT_USERS_RANDOM=30
 # to auto-generate 50 random PSK users, add : -e Y_PSK_USERS_RANDOM=50
 
-# Runtime logs never contain raw credentials.
+# to see the logs : run this below command (replace docker by podman if you use podman)
 docker logs myipsec
 
-# List protected generated credential files. Explicitly read only the value you
-# need from an interactive terminal; do not pipe it into logs or CI output.
-docker exec myipsec find /etc/swanctl/ye3ipsec-wan/credential -maxdepth 1 -type f -printf '%f\n'
-docker exec -it myipsec sh -c 'cat /etc/swanctl/ye3ipsec-wan/credential/Y_EAP_PASSWORD'
+# credentials are not printed in the logs by default (Y_SHOW_CRED=no), read them inside the container :
+docker exec myipsec sh -c 'ls /etc/swanctl/ye3ipsec-wan/credential ; cat /etc/swanctl/conf.d/eap*.conf'
 
 # to see Strongswan logs (press these 2 keys to exit logs viewing : Ctrl C)
 docker exec -it myipsec swanctl --log
@@ -209,17 +212,17 @@ The credentials are randomly generated, if not set.
 
 The container will generate self signed certificate using external (public) ip address as CN, if not set.  
 
-Runtime logs redact credentials. Generated values are stored with mode `0600` under
-`/etc/swanctl/ye3ipsec-wan/credential`; multi-user secrets remain in protected
-files under `/etc/swanctl/conf.d`. Retrieve only the required file through an
-interactive `docker exec`/`podman exec` session. Rotate credentials that were
-previously retained by Docker, Podman, systemd, or centralized log storage.
+The container configurations can be displayed using the command : docker logs containerName. Credentials are only printed there if `Y_SHOW_CRED=yes` (not recommended, logs are often shipped to other systems). Generated credentials are stored, readable by root only, in /etc/swanctl/ye3ipsec-wan/credential and in the /etc/swanctl/conf.d/*.conf files.  
+
+The IKEv2 PSK profile is enabled by default for compatibility : a group PSK lets any PSK holder impersonate the gateway to the other PSK users, prefer certificates (or EAP with clients validating the server certificate) and set `Y_PSK_ENABLE=no` when you do not need it.  
 
 The /etc/swanctl folder is persistent.  
 
-Important, you need at least `--cap-add NET_ADMIN` for strongSwan to start. The
-examples drop every other capability and add `NET_RAW` for compatible Docker and
-rootless Podman operation. Do not grant `SYS_ADMIN` or `SYS_MODULE`.
+The user lists are applied on every start : when `Y_EAP_USERS`, `Y_PSK_USERS`, `Y_CERT_USERS` or `Y_S2S_PSK_USERS` changes, the generated users are rebuilt from the list, and emptying a list removes its users. Generated parts of an entry (for example a missing password) are regenerated when its list changes, so set them explicitly if they must stay stable. Lowering a `*_USERS_RANDOM` count removes the last random users, raising it adds new ones. Certificates of users removed from `Y_CERT_USERS` or `Y_CERT_USERS_RANDOM` are revoked in `/etc/swanctl/x509crl/ye3ipsec-wan.crl` (CRL checking is enabled by default, `Y_REVOCATION_ENABLE_CRL=yes`) and their files are deleted. A users file created by an older version from a list with generated credentials is kept until you delete it.  
+
+The scripts in /etc/swanctl/ye3ipsec-wan (firewall.sh, bypass_container_env.sh and the templates) are run as root : the container refuses to start if they, that folder or /etc/swanctl itself are not owned by root (`chown root:root /etc/swanctl ; chown -R root:root /etc/swanctl/ye3ipsec-wan` on a bind mount).  
+
+Important, you need at least : `--cap-add NET_ADMIN` for strongswan to start, also add NET_RAW if you are using podman. Only add `SYS_MODULE` (with `-v /lib/modules:/lib/modules:ro`) if you cannot load the kernel modules on the host : a compromised container with this right can load kernel modules, which is a host compromise.  
 
 # [Prerequisite](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/prerequisite.md)
 
@@ -246,9 +249,9 @@ rootless Podman operation. Do not grant `SYS_ADMIN` or `SYS_MODULE`.
 
 | name | version |
 | :- |:- |
-|ye3ipsec-wan | 1.1.7 |
-|strongswan | 6.0.6 |
-|alpine | 3.21 |
+|ye3ipsec-wan | 1.1.8 |
+|strongswan | 6.1.0 |
+|alpine | 3.24.3 |
 
 # [Changelog](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/changelog.md)
 
