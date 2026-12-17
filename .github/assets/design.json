@@ -1,0 +1,20 @@
+[
+  "ye3ipsec-wan",
+  "Run a strongSwan VPN gateway in a container",
+  "#1F637C",
+  "#4D589D",
+  "M12 32h15m25 0h15 M27 21h25v25H27z M35 33l4 4 7-9 M12 25v14 M67 25v14",
+  [
+    "Prepare Linux host",
+    "Start the gateway",
+    "Add VPN peers"
+  ],
+  [
+    "Remote access",
+    "Site-to-site",
+    "Wire-speed routing",
+    "Multiple tunnels",
+    "Container logs",
+    "nftables firewall"
+  ]
+]
