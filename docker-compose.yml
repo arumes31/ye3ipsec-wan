@@ -1,0 +1,19 @@
+services:
+  ipsec:
+    image: ghcr.io/arumes31/ye3ipsec-wan@sha256:8f4be0a7c51d37aae70b9e047fb1c7b8acb4aaed89f28d0e0a8da5034607a1b1
+    cap_add: [NET_ADMIN, NET_RAW]       # Do not use privileged mode or mount /lib/modules.
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv6.conf.all.forwarding: "1"
+    ports:
+      - "500:500/udp"                   # IKE
+      - "4500:4500/udp"                 # NAT traversal
+    environment:
+      Y_FIREWALL_ENABLE: "yes"
+      Y_SHOW_CRED: "no"                 # Do not print credentials.
+      Y_EAP_USERS: "${Y_EAP_USERS:?Set Y_EAP_USERS in .env}"
+    volumes:
+      - vpn_config:/etc/swanctl         # Persist certificates and connection state.
+    restart: unless-stopped
+volumes:
+  vpn_config:

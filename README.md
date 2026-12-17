@@ -1,271 +1,155 @@
-# ye3ipsec-wan
+<div align="center">
 
-![Build Status](https://github.com/arumes31/ye3ipsec-wan/actions/workflows/docker-image.yml/badge.svg)
-![Security Scan](https://github.com/arumes31/ye3ipsec-wan/actions/workflows/security.yml/badge.svg)
-![License](https://img.shields.io/github/license/arumes31/ye3ipsec-wan)
-![Container](https://img.shields.io/badge/ghcr.io-arumes31%2Fye3ipsec--wan-2496ED?logo=docker&logoColor=white)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" width="100%" alt="ye3ipsec-wan — Run a strongSwan VPN gateway in a container">
+</picture>
 
-**Modernized IPSec Site-to-Site & Remote Access gateway based on strongSwan 6.1.0 and Alpine 3.24.**
+**Run a strongSwan VPN gateway for remote users and sites.**
 
-Support for multiple tunnels, nftables, and automatic WAN routing. Optimized for performance and security with high-security cipher suites by default.
+<a href="#quick-start">Quick start</a> · <a href="guide/README.md">Reference</a> · <a href="https://github.com/arumes31/ye3ipsec-wan/issues">Support</a>
 
----
+</div>
 
-> **Credits**: This project is a modernized fork of [palw3ey/ye3ipsec](https://github.com/palw3ey/ye3ipsec).
+[![CI][badge-ci]][ci-link] [![GHCR][badge-pkg]][pkg-link] [![GitHub stars][badge-stars]][stars-link] [![Issues][badge-issues]][issues-link] [![MIT license][badge-license]][license-link]
 
----
+<details>
+<summary>Contents</summary>
 
-# Simple usage
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Documentation](#documentation)
+- [Contributing and support](#contributing-and-support)
+- [License](#license)
 
-Load the needed kernel modules on the host first, so the container does not need `SYS_MODULE`, `SYS_ADMIN` or a `/lib/modules` mount (see [Prerequisite](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/prerequisite.md#load-kernel-modules-on-the-host)) :
-```bash
+</details>
+
+## Features
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/features-dark.svg">
+  <img src=".github/assets/features-light.svg" width="100%" alt="ye3ipsec-wan feature overview: Remote access, Site-to-site, Wire-speed routing, Multiple tunnels, Container logs, nftables firewall">
+</picture>
+
+- Accept remote-access and site-to-site IPsec connections using strongSwan.
+- Configure authentication and firewall behavior per deployment.
+- Keep host module loading separate from container permissions, and persist the strongSwan configuration and certificates.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/how-it-works-dark.svg">
+  <img src=".github/assets/how-it-works-light.svg" width="100%" alt="ye3ipsec-wan illustrated workflow: Prepare Linux host, Start the gateway, Add VPN peers">
+</picture>
+
+Prepare the Linux host and its IPsec modules, then start the container with only the required network capabilities. Configure clients after you have copied the server's trust material over a private channel.
+
+## Quick start
+
+Use a **Linux** host with Docker and Compose v2. Confirm UDP 500/4500 are not used by an existing VPN, and review the [host prerequisite and security notes](#host-and-network-prerequisites) before exposing the gateway.
+
+On a dedicated test host, load and verify the host modules first:
+
+```sh
 sudo modprobe -a af_key xfrm_user esp4 esp6 ah4 ah6 xfrm4_tunnel xfrm6_tunnel ip_tables ip6_tables iptable_nat iptable_mangle nf_tables
 ```
 
-Create a remote access connection with EAP (mschapv2) authentication :
+Clone this repository or copy the example below to a new `docker-compose.yml`. Create a private `.env` file with `Y_EAP_USERS` set to your own unique `username:password` entry (or space-separated entries). Then run:
 
-```bash
-# Podman rootless command
-podman run -dt \
-  --runtime=/usr/bin/crun --network=pasta \
-  --cap-add=NET_ADMIN,NET_RAW \
-  --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv6.conf.all.forwarding=1 \
-  -p 500:500/udp -p 4500:4500/udp -e Y_FIREWALL_ENABLE=yes \
-  -e Y_EAP_USERS="tux1:StrongPassword1 tux2:StrongPassword2" \
-  --name myipsec ghcr.io/arumes31/ye3ipsec-wan
-```
-```bash
-# Docker command
-docker run -dt \
-  --cap-add=NET_ADMIN --cap-add=NET_RAW \
-  --sysctl net.ipv4.ip_forward=1 --sysctl net.ipv6.conf.all.forwarding=1 \
-  -p 500:500/udp -p 4500:4500/udp -e Y_FIREWALL_ENABLE=yes \
-  -e Y_EAP_USERS="tux1:StrongPassword1 tux2:StrongPassword2" \
-  --name myipsec ghcr.io/arumes31/ye3ipsec-wan
-```
-```bash
-# to auto-generate 10 random EAP users, add : -e Y_EAP_USERS_RANDOM=10
-# to auto-generate 30 random RSA certificate users, add : -e Y_CERT_USERS_RANDOM=30
-# to auto-generate 50 random PSK users, add : -e Y_PSK_USERS_RANDOM=50
-
-# to see the logs : run this below command (replace docker by podman if you use podman)
-docker logs myipsec
-
-# credentials are not printed in the logs by default (Y_SHOW_CRED=no), read them inside the container :
-docker exec myipsec sh -c 'ls /etc/swanctl/ye3ipsec-wan/credential ; cat /etc/swanctl/conf.d/eap*.conf'
-
-# to see Strongswan logs (press these 2 keys to exit logs viewing : Ctrl C)
-docker exec -it myipsec swanctl --log
+```sh
+docker compose config --quiet && docker compose up -d
+docker compose logs --tail 50 ipsec
 ```
 
----
-<details><summary>[optional] You can customize the network to match your home or business ip address assignment. Click</summary>
-&nbsp;
+## Installation
 
-```bash
-# Podman rootless command
+<details open>
+<summary>Docker Compose (GHCR)</summary>
 
-# Using pasta
-# adapt this line and include it to the container's option :
---network=pasta:--config-net,--map-gw,--address=10.3.192.254,--address=fd00::a03:c0fe -e Y_POOL_IPV4=10.2.193.0/24 -e Y_POOL_IPV6=fd00::a02:c100/120 -e Y_POOL_DNS4="1.1.1.1, 8.8.8.8" -e Y_POOL_DNS6="2606:4700:4700::1111, 2001:4860:4860::8888"
+[GHCR](https://github.com/arumes31/ye3ipsec-wan/pkgs/container/ye3ipsec-wan) publishes **linux/amd64 and linux/arm64**. The verified `1.1.7` tag corresponds to digest `sha256:8f4be0a7c51d37aae70b9e047fb1c7b8acb4aaed89f28d0e0a8da5034607a1b1`; use the full image digest below for an immutable pin.
 
-# If you don't want to use pasta then :
-# adapt and run this to create a network 
-podman network create --ipv6 --subnet=10.2.192.0/23 --subnet=fd00::a02:c000/119 mynet46
-
-# remove --network=pasta in the container's option, and add/adapt this line :
- -e Y_FIREWALL_NAT=no --network=mynet46 --ip 10.2.192.254 --ip6 fd00::a02:c0fe -e Y_POOL_IPV4=10.2.193.0/24 -e Y_POOL_IPV6=fd00::a02:c100/120 -e Y_POOL_DNS4="1.1.1.1, 8.8.8.8" -e Y_POOL_DNS6="2606:4700:4700::1111, 2001:4860:4860::8888"
+```yaml
+services:
+  ipsec:
+    image: ghcr.io/arumes31/ye3ipsec-wan@sha256:8f4be0a7c51d37aae70b9e047fb1c7b8acb4aaed89f28d0e0a8da5034607a1b1
+    cap_add: [NET_ADMIN, NET_RAW]       # Do not use privileged mode or mount /lib/modules.
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv6.conf.all.forwarding: "1"
+    ports:
+      - "500:500/udp"                   # IKE
+      - "4500:4500/udp"                 # NAT traversal
+    environment:
+      Y_FIREWALL_ENABLE: "yes"
+      Y_SHOW_CRED: "no"                 # Do not print credentials.
+      Y_EAP_USERS: "${Y_EAP_USERS:?Set Y_EAP_USERS in .env}"
+    volumes:
+      - vpn_config:/etc/swanctl         # Persist certificates and connection state.
+    restart: unless-stopped
+volumes:
+  vpn_config:
 ```
 
-For Docker, see how [to enable ipv6](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/howtos.md#-enable-ipv6-in-docker)
-```bash
-# Docker command
+The same example is tracked as [docker-compose.yml](docker-compose.yml). Back up the volume and save the old image digest before switching versions. Run `docker compose pull && docker compose up -d` only after selecting the new image and confirming the host and client requirements.
 
-# adapt and run this to create a network 
-docker network create --ipv6 --subnet=10.2.192.0/23 --subnet=fd00::a02:c000/119 mynet46
-
-# adapt this line and include it to the container's option :
---network=mynet46 --ip 10.2.192.254 --ip6 fd00::a02:c0fe -e Y_POOL_IPV4=10.2.193.0/24 -e Y_POOL_IPV6=fd00::a02:c100/120 -e Y_POOL_DNS4="1.1.1.1, 8.8.8.8" -e Y_POOL_DNS6="2606:4700:4700::1111, 2001:4860:4860::8888"
-```
 </details>
 
----
+<details>
+<summary>Docker run / Podman alternatives</summary>
 
-# Test
+The [operator reference](guide/README.md#ref-simple-usage) contains the Docker and rootless Podman examples, optional IPv6 networking, and client configuration. Replace all illustrative credentials before use.
 
----
+</details>
 
-[tip] You can avoid step 1) and 2) if you have Let's Encrypt certificates. See [HOWTOs](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/howtos.md#-use-the-host-lets-encrypt-certificate-to-identify-the-vpn-server-instead-of-the-certificate-generated-by-the-container) 
+### Host and network prerequisites
 
----
+- Host IPsec/XFRM and firewall modules must be available before starting the container. Diagnostic commands or privilege escalation inside the container are not substitutes.
+- Grant only the documented network capabilities. Check the host firewall and any upstream NAT configuration. Avoid changing the routing or firewall of a live VPN while testing.
+- Keep VPN credentials and certificates off public issue threads. Use DNS and certificate settings appropriate to the target clients before connecting them.
 
-1) On the host, show the content of the ca certificate 
-```bash
-# Podman command :
-podman exec -it myipsec cat /etc/swanctl/x509ca/caCert.pem
-```
+## Configuration
 
-```bash
-# Docker command :
-docker exec -it myipsec cat /etc/swanctl/x509ca/caCert.pem
-```
+| Variable | Default | Required | Description |
+| --- | --- | --- | --- |
+| `Y_EAP_USERS` | Unset | EAP example | Space-separated `username:password` entries. |
+| `Y_FIREWALL_ENABLE` | `no` in image | No | Enables container-managed firewall rules; sample sets `yes`. |
+| `Y_SHOW_CRED` | `no` | No | Keep disabled outside a disposable test. |
 
-2) On Windows, open Notepad and paste the content, save the file as `caCert.crt`. Double clic on the crt file (or use certlm.msc) to import the certificate to : Local Computer > Trusted Root Certificate  
+Use the [repository environment template](src/templates/bypass_container_env.sh) and [entrypoint](src/entrypoint.sh) for actual variable names. This project is a fork of [palw3ey/ye3ipsec](https://github.com/palw3ey/ye3ipsec).
 
-3) On Windows start menu type "add VPN connection", fill in the fields :
-   - connection name : EAP Test
-   - server name or address : Type the VPN server external ip address (or domain if using Let's Encrypt certificates)
-   - VPN type : select "IKEv2"
-   - Type of sign-in info : select "User name and password"
-   - User name : type "tux1"
-   - Password : type "StrongPassword1"
-   - Save
-   - Select "EAP Test" and Connect
+## Documentation
 
-4) [optional] To enable Split-Tunneling on Windows
+- [Operator reference: client setup and troubleshooting](guide/README.md#ref-test)
+- [Site-to-site examples for FortiGate and Cisco](guide/README.md#ref-remote-site-configuration-examples)
+- [Container build](Dockerfile) and [test fixture](tests/entrypoint_test.sh)
 
-```powershell
-# Run powershell as administrator, and type
-Set-VPNConnection -Name "EAP Test" -SplitTunneling $True
-```
+## Contributing and support
 
+Open an [issue](https://github.com/arumes31/ye3ipsec-wan/issues) with the app version, platform, and reproducible steps. Remove credentials, tokens, private hosts, and personal data from logs. Report vulnerabilities through [SECURITY.md](SECURITY.md), not a public issue.
 
----
+For implementation changes, use the test and development instructions in the [reference](guide/README.md).
 
-# Remote Site Configuration Examples
+## Star history
 
-To connect a 3rd party device to **ye3ipsec-wan**, use the following configuration snippets. These match the default security proposals (CNSA compliant).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=arumes31/ye3ipsec-wan&amp;type=Date&amp;theme=dark">
+  <img src="https://api.star-history.com/svg?repos=arumes31/ye3ipsec-wan&amp;type=Date" alt="Star history for ye3ipsec-wan">
+</picture>
 
-## FortiGate (CLI)
-```bash
-config vpn ipsec phase1-interface
-    edit "To-IPSec-WAN"
-        set interface "wan1"
-        set ike-version 2
-        set peertype any
-        set net-device disable
-        set proposal aes256gcm-prfsha384
-        set dhgrp 20
-        set remote-gw <DOCKER_PUBLIC_IP>
-        set psksecret <YOUR_SECRET>
-    next
-end
+## License
 
-config vpn ipsec phase2-interface
-    edit "To-IPSec-WAN-P2"
-        set phase1name "To-IPSec-WAN"
-        set proposal aes256gcm
-        set dhgrp 20
-        set src-subnet <LOCAL_LAN>
-        set dst-subnet 0.0.0.0 0.0.0.0
-    next
-end
-```
+[MIT](LICENSE).
 
-## Cisco IOS (IKEv2)
-```plaintext
-crypto ikev2 proposal YE3-PROPOSAL
- encryption aes-gcm-256
- prf sha384
- group 20
- 
-crypto ikev2 policy YE3-POLICY
- match address local <REMOTE_SITE_WAN_IP>
- proposal YE3-PROPOSAL
-
-crypto ikev2 profile YE3-PROFILE
- match identity remote address <DOCKER_PUBLIC_IP> 255.255.255.255
- identity local address <REMOTE_SITE_WAN_IP>
- authentication local pre-share password <YOUR_SECRET>
- authentication remote pre-share password <YOUR_SECRET>
- 
-crypto ipsec transform-set YE3-TS esp-gcm 256
- mode tunnel
-
-crypto ipsec profile YE3-IPSEC-PROFILE
- set transform-set YE3-TS
- set ikev2-profile YE3-PROFILE
-
-interface Tunnel1
- ip address <TUNNEL_IP> 255.255.255.252
- tunnel source <WAN_INTERFACE>
- tunnel destination <DOCKER_PUBLIC_IP>
- tunnel mode ipsec ipv4
- tunnel protection ipsec profile YE3-IPSEC-PROFILE
-```
-
-## Features
-- Road warrior IKEv2 client profile : RSA (pkcs12 file), PSK and EAP
-- Road warrior IKEv2 server profile : RSA, PSK and EAP
-- Road warrior IKEv1 server profile : XAUTH RSA and XAUTH PSK
-- Site to site IKEv2 server profile : RSA and PSK
-- IPv4 and IPv6
-- Internal pool or external DHCP server
-- Internal certificate authority, with certificate revocation option
-- Possibility to use host Let's Encrypt certificate
-- Possibility to authenticate with a radius server (AAA)
-- Firewall option to Allow/Deny : interclient, lan, internet
-- Support native VPN client : Windows, Mac, iPhone, Android
-
-The 3 Road warrior IKEv2 server profile (RSA, PSK, EAP) are activated by default.  
-The credentials are randomly generated, if not set. 
-
-The container will generate self signed certificate using external (public) ip address as CN, if not set.  
-
-The container configurations can be displayed using the command : docker logs containerName. Credentials are only printed there if `Y_SHOW_CRED=yes` (not recommended, logs are often shipped to other systems). Generated credentials are stored, readable by root only, in /etc/swanctl/ye3ipsec-wan/credential and in the /etc/swanctl/conf.d/*.conf files.  
-
-The IKEv2 PSK profile is enabled by default for compatibility : a group PSK lets any PSK holder impersonate the gateway to the other PSK users, prefer certificates (or EAP with clients validating the server certificate) and set `Y_PSK_ENABLE=no` when you do not need it.  
-
-The /etc/swanctl folder is persistent.  
-
-The user lists are applied on every start : when `Y_EAP_USERS`, `Y_PSK_USERS`, `Y_CERT_USERS` or `Y_S2S_PSK_USERS` changes, the generated users are rebuilt from the list, and emptying a list removes its users. Generated parts of an entry (for example a missing password) are regenerated when its list changes, so set them explicitly if they must stay stable. Lowering a `*_USERS_RANDOM` count removes the last random users, raising it adds new ones. Certificates of users removed from `Y_CERT_USERS` or `Y_CERT_USERS_RANDOM` are revoked in `/etc/swanctl/x509crl/ye3ipsec-wan.crl` (CRL checking is enabled by default, `Y_REVOCATION_ENABLE_CRL=yes`) and their files are deleted. A users file created by an older version from a list with generated credentials is kept until you delete it.  
-
-The scripts in /etc/swanctl/ye3ipsec-wan (firewall.sh, bypass_container_env.sh and the templates) are run as root : the container refuses to start if they, that folder or /etc/swanctl itself are not owned by root (`chown root:root /etc/swanctl ; chown -R root:root /etc/swanctl/ye3ipsec-wan` on a bind mount).  
-
-Important, you need at least : `--cap-add NET_ADMIN` for strongswan to start, also add NET_RAW if you are using podman. Only add `SYS_MODULE` (with `-v /lib/modules:/lib/modules:ro`) if you cannot load the kernel modules on the host : a compromised container with this right can load kernel modules, which is a host compromise.  
-
-# [Prerequisite](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/prerequisite.md)
-
-# [HOWTOs](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/howtos.md)
-
-# [FAQ](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/faq.md)
-
-# [GNS3](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/gns3.md)
-
-# [Environment Variables](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/environment_variables.md)
-
-# [Compatibility](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/compatibility.md)
-
-# [Build](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/build.md)
-
-# strongSwan Links
-[strongSwan documentation](https://docs.strongswan.org/)
-
-[swanctl.conf configuration](https://docs.strongswan.org/docs/latest/swanctl/swanctlConf.html)
- 
-[configuration examples](https://wiki.strongswan.org/projects/strongswan/wiki/ConfigurationExamples)
-
-# Version
-
-| name | version |
-| :- |:- |
-|ye3ipsec-wan | 1.1.8 |
-|strongswan | 6.1.0 |
-|alpine | 3.24.3 |
-
-# [Changelog](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/changelog.md)
-
-# [ToDo](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/todo.md)
-
-Feel free to contribute or share your ideas for new features, you can contact me here on github or by email. I speak French, you can write to me in other languages ​​I will find ways to translate.
-
-# License
-
-MIT  
-author: arumes31  
-maintainer: arumes31  
-email: arumes31@users.noreply.github.com  
-website: https://github.com/arumes31/ye3ipsec-wan
-
----
-**Tags**: `ipsec`, `vpn`, `strongswan`, `docker`, `nftables`, `cnsa`, `site-to-site`, `remote-access`, `security-scanning`
+[badge-ci]: https://img.shields.io/github/actions/workflow/status/arumes31/ye3ipsec-wan/docker-image.yml?branch=main&style=flat-square&labelColor=black&logo=githubactions
+[ci-link]: https://github.com/arumes31/ye3ipsec-wan/actions/workflows/docker-image.yml
+[badge-pkg]: https://img.shields.io/badge/GHCR-ye3ipsec--wan-2486ed?style=flat-square&labelColor=black&logo=docker
+[pkg-link]: https://github.com/arumes31/ye3ipsec-wan/pkgs/container/ye3ipsec-wan
+[badge-stars]: https://img.shields.io/github/stars/arumes31/ye3ipsec-wan?style=flat-square&labelColor=black&logo=github
+[stars-link]: https://github.com/arumes31/ye3ipsec-wan/stargazers
+[badge-issues]: https://img.shields.io/github/issues/arumes31/ye3ipsec-wan?style=flat-square&labelColor=black&logo=github
+[issues-link]: https://github.com/arumes31/ye3ipsec-wan/issues
+[badge-license]: https://img.shields.io/github/license/arumes31/ye3ipsec-wan?style=flat-square&labelColor=black
+[license-link]: LICENSE
