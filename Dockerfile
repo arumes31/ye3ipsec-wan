@@ -155,6 +155,7 @@ ENV Y_LANGUAGE=en_US \
 # Install runtime packages and copy strongSwan from builder
 # hadolint ignore=DL3018
 RUN apk upgrade --no-cache && \
+    apk add --no-cache --upgrade 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35' && \
     apk add --no-cache \
     bash \
     tini \
