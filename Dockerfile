@@ -2,10 +2,10 @@
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS builder
 
 # Build arguments for strongSwan version and patches
-ARG Y_STRONGSWAN_VERSION=6.1.0
+ARG Y_STRONGSWAN_VERSION=6.2.0
 # SHA-256 of strongswan-${Y_STRONGSWAN_VERSION}.tar.bz2, update together with the version
 # (verified against the .sig made with the strongSwan release key DF42C170B34DBA77)
-ARG Y_STRONGSWAN_SHA256=fe6c97481298767213cfc2e9a1da29fdd8018d481ff4cb9cf0283099654f20d4
+ARG Y_STRONGSWAN_SHA256=d67e527b9d5c4293e5f018e58736e2617f51a2c1761665ca1b6ff34cf3a0421c
 ARG Y_PATCH=yes
 
 # Install build dependencies

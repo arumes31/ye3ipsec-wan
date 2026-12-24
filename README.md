@@ -250,7 +250,7 @@ Important, you need at least : `--cap-add NET_ADMIN` for strongswan to start, al
 | name | version |
 | :- |:- |
 |ye3ipsec-wan | 1.1.8 |
-|strongswan | 6.1.0 |
+|strongswan | 6.2.0 |
 |alpine | 3.24.3 |
 
 # [Changelog](https://github.com/arumes31/ye3ipsec-wan/blob/main/docs/changelog.md)
