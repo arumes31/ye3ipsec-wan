@@ -69,12 +69,12 @@ docker compose logs --tail 50 ipsec
 <details open>
 <summary>Docker Compose (GHCR)</summary>
 
-[GHCR](https://github.com/arumes31/ye3ipsec-wan/pkgs/container/ye3ipsec-wan) publishes **linux/amd64 and linux/arm64**. The verified `1.1.7` tag corresponds to digest `sha256:8f4be0a7c51d37aae70b9e047fb1c7b8acb4aaed89f28d0e0a8da5034607a1b1`; use the full image digest below for an immutable pin.
+[GHCR](https://github.com/arumes31/ye3ipsec-wan/pkgs/container/ye3ipsec-wan) publishes **linux/amd64 and linux/arm64**. Tags such as `1.1.7` and `latest` are rebuilt from `main`, so pin a digest. The digest below (`sha256:cb4e056a22a00b2c9784719153cac303fa84f33f8844a21c2c51d5c97fc5bc0e`, strongSwan 6.2.0, verified 2026-12-24) is an immutable pin.
 
 ```yaml
 services:
   ipsec:
-    image: ghcr.io/arumes31/ye3ipsec-wan@sha256:8f4be0a7c51d37aae70b9e047fb1c7b8acb4aaed89f28d0e0a8da5034607a1b1
+    image: ghcr.io/arumes31/ye3ipsec-wan@sha256:cb4e056a22a00b2c9784719153cac303fa84f33f8844a21c2c51d5c97fc5bc0e
     cap_add: [NET_ADMIN, NET_RAW]       # Do not use privileged mode or mount /lib/modules.
     sysctls:
       net.ipv4.ip_forward: "1"
